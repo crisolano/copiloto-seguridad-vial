@@ -152,7 +152,7 @@ export default function CabinaConductor({ vehiculo, procesando, onMensaje, habla
 
         <div className="mic-hint">
           {soportado
-            ? 'Mantén pulsado el micrófono y habla. También puedes usar las sugerencias o escribir abajo.'
+            ? 'Toca el micrófono para activarlo; se apaga solo tras 5 segundos en silencio. También puedes usar las sugerencias o escribir abajo.'
             : 'Tu navegador no soporta voz. Usa el campo de texto.'}
         </div>
       </div>
