@@ -54,7 +54,9 @@ Stack: Vite + React 18 + React Router + Leaflet. Lógica en el navegador.
 - `src/components/MapaRuta.jsx` — mapa Leaflet/OSM (ruta, vehículo, marcadores).
 - `src/components/ChecklistPreViaje.jsx` — inspección pre-viaje por voz + dictamen.
 - `src/hooks/useVoz.js` — Web Speech API (toggle continuo, 5 s, pausa al hablar).
-- `src/datos/ruta.js` — ruta Bogotá→Medellín + helper posicionEnRuta.
+- `src/datos/ruta.js` — ruta Bogotá→Medellín + posicionEnRuta + estimarHoras.
+- `src/datos/clima.js` — clima Open-Meteo (sin API key) + interpretación lluvia.
+- `src/components/TelemetriaConductor.jsx` — franja GPS/tiempo/clima del conductor.
 - `src/sync/sesion.js` — usuario local (nombre+rol+id) en localStorage.
 - `src/agente/agente.js` — enrutador: modo reglas vs. modo Claude + loop.
 - `src/agente/herramientas.js` — definición y ejecución de las 4 tools.
@@ -65,7 +67,7 @@ Stack: Vite + React 18 + React Router + Leaflet. Lógica en el navegador.
 - [x] Fase 0 — micrófono toggle continuo + apagado a 5 s, sin bucle.
 - [x] Fase 1 — separar módulos por rol con react-router (`/`, /conductor, /controlador).
 - [x] Fase 2 — cuestionario pre-viaje por voz + dictamen de aptitud (dictamenAptitud en modoReglas.js).
-- [ ] Fase 3 — telemetría GPS + clima Open-Meteo (sin key) + recordatorios por voz.
+- [x] Fase 3 — telemetría GPS + clima Open-Meteo (sin key) + recordatorios por voz.
 - [ ] Fase 4 — usuarios/grupos + sincronización remota Supabase (con fallback local).
   Aquí se conecta de verdad conductor↔centro (mensajes leídos por voz, estados,
   emergencia broadcast). Credenciales en `.env`; sin ellas, modo local.
