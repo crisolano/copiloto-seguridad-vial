@@ -1,12 +1,14 @@
 import { useState, useCallback, useRef, useEffect } from 'react'
 import CabinaConductor from '../components/CabinaConductor'
 import ChecklistPreViaje from '../components/ChecklistPreViaje'
+import TelemetriaConductor from '../components/TelemetriaConductor'
 import { procesarMensaje } from '../agente/agente'
-import { LIMITE_VELOCIDAD } from '../datos/ruta'
+import { RUTA_BOGOTA_MEDELLIN, LIMITE_VELOCIDAD, posicionEnRuta } from '../datos/ruta'
+import { obtenerClima } from '../datos/clima'
 import { obtenerUsuario } from '../sync/sesion'
 
 // Vehículo del conductor para el demo (telemetría simulada en el cliente;
-// en la Fase 3 se alimentará con GPS real y en la Fase 4 se enviará al centro).
+// usa GPS real si está disponible. En la Fase 4 se enviará al centro).
 const VEHICULO_INICIAL = {
   id: 'TRK-001',
   conductor: 'Carlos Mendoza',
@@ -18,7 +20,12 @@ const VEHICULO_INICIAL = {
   esActivo: true
 }
 
-// Módulo del conductor (/conductor): copiloto de voz + agente.
+const MINUTOS_DESCANSO = 90        // umbral de conducción continua para recordar descanso
+const INCREMENTO_MIN_POR_TICK = 2  // tiempo de conducción ACELERADO para el demo
+const UMBRAL_VARADO_MS = 18000     // detenido más de ~18 s ⇒ posible varado (demo)
+const INTERVALO_CLIMA_MS = 120000  // consulta de clima cada 2 min
+
+// Módulo del conductor (/conductor): copiloto de voz + agente + telemetría.
 export default function ConductorView() {
   const usuario = obtenerUsuario()
   const [vehiculo, setVehiculo] = useState(() => ({
@@ -32,14 +39,29 @@ export default function ConductorView() {
   const [dictamen, setDictamen] = useState(null)
   // Estado del conductor (escalas PESV); en Fase 4 se sincroniza al centro
   const [estadoConductor, setEstadoConductor] = useState({ gasolina: 'alto', aceite: 'bien', estadoFisico: 'bien' })
+  // Telemetría (Fase 3)
+  const [tiempoConduccionMin, setTiempoConduccionMin] = useState(0)
+  const [detenido, setDetenido] = useState(false)
+  const [varado, setVarado] = useState(false)
+  const [clima, setClima] = useState(null)
+  const [lluviaForzada, setLluviaForzada] = useState(false)
 
   const hablarRef = useRef(null)
   const vehiculoRef = useRef(vehiculo)
   const procesandoRef = useRef(procesando)
-  const checklistRef = useRef(mostrarChecklist) // no alertar por voz durante la inspección
-  const enEmergenciaRef = useRef(false) // true tras escalar, para no pisar con alertas de velocidad
+  const checklistRef = useRef(mostrarChecklist) // no hablar encima durante la inspección
+  const enEmergenciaRef = useRef(false)
   const enExcesoRef = useRef(false)
   const ultimaAlertaRef = useRef(0)
+  // Refs de telemetría
+  const detenidoRef = useRef(false)
+  const detenidoDesdeRef = useRef(0)
+  const varadoRef = useRef(false)
+  const tiempoRef = useRef(0)
+  const ultimoDescansoRef = useRef(0)
+  const posGpsRef = useRef(null)
+  const lluviaRealRef = useRef(false)
+  const lluviaForzadaRef = useRef(false)
 
   useEffect(() => { vehiculoRef.current = vehiculo }, [vehiculo])
   useEffect(() => { procesandoRef.current = procesando }, [procesando])
@@ -79,15 +101,46 @@ export default function ConductorView() {
     }
   }, [procesando, onToolCall])
 
-  // Simulación: avanza el vehículo, varía la velocidad y dispara la alerta
-  // autónoma de exceso de velocidad por voz (comportamiento de agente).
+  // GPS real (best-effort). Solo se usa para ubicar la consulta de clima;
+  // si el navegador lo niega, se cae a la posición simulada sobre la ruta.
+  useEffect(() => {
+    if (!navigator.geolocation) return
+    const id = navigator.geolocation.watchPosition(
+      (p) => { posGpsRef.current = [p.coords.latitude, p.coords.longitude] },
+      (err) => console.warn('GPS no disponible:', err.message),
+      { enableHighAccuracy: false, maximumAge: 10000, timeout: 10000 }
+    )
+    return () => navigator.geolocation.clearWatch(id)
+  }, [])
+
+  // Bucle de simulación/telemetría: velocidad, avance, alerta de exceso,
+  // tiempo de conducción + recordatorio de descanso, y detección de varado.
   useEffect(() => {
     const id = setInterval(() => {
       const v = vehiculoRef.current
+      const ahora = Date.now()
+
+      // Vehículo detenido: velocidad 0, no avanza, reinicia conducción continua.
+      if (detenidoRef.current) {
+        if (!varadoRef.current && ahora - detenidoDesdeRef.current > UMBRAL_VARADO_MS) {
+          varadoRef.current = true
+          setVarado(true)
+          if (!checklistRef.current) {
+            hablarRef.current?.('Llevas un buen rato detenido. Si estás varado o necesitas ayuda, dime y aviso al centro de control.')
+          }
+        }
+        tiempoRef.current = 0
+        ultimoDescansoRef.current = 0
+        setTiempoConduccionMin(0)
+        if (v.velocidad !== 0) setVehiculo(prev => ({ ...prev, velocidad: 0 }))
+        return
+      }
+
+      // En movimiento: variar velocidad
       let nuevaVel = v.velocidad + Math.round((Math.random() - 0.45) * 12)
       nuevaVel = Math.max(55, Math.min(98, nuevaVel))
 
-      const ahora = Date.now()
+      // Alerta autónoma de exceso de velocidad por voz
       if (nuevaVel > LIMITE_VELOCIDAD) {
         if (!enExcesoRef.current &&
             ahora - ultimaAlertaRef.current > 15000 &&
@@ -102,6 +155,19 @@ export default function ConductorView() {
         enExcesoRef.current = false
       }
 
+      // Tiempo de conducción (no cuenta durante la inspección) + descanso
+      if (!checklistRef.current) {
+        tiempoRef.current += INCREMENTO_MIN_POR_TICK
+        const min = tiempoRef.current
+        setTiempoConduccionMin(min)
+        if (min >= MINUTOS_DESCANSO && min - ultimoDescansoRef.current >= MINUTOS_DESCANSO) {
+          ultimoDescansoRef.current = min
+          if (!procesandoRef.current) {
+            hablarRef.current?.(`Llevas cerca de ${min} minutos conduciendo. La norma PESV recomienda descansar: busca un lugar seguro para una pausa de 20 minutos.`)
+          }
+        }
+      }
+
       setVehiculo(prev => ({
         ...prev,
         velocidad: nuevaVel,
@@ -111,11 +177,57 @@ export default function ConductorView() {
     return () => clearInterval(id)
   }, [])
 
+  // Clima real (Open-Meteo, sin API key). Recordatorio por voz al detectar lluvia.
+  useEffect(() => {
+    let cancelado = false
+    const consultar = async () => {
+      try {
+        const v = vehiculoRef.current
+        const pos = posGpsRef.current ||
+          posicionEnRuta(RUTA_BOGOTA_MEDELLIN, v.km_recorridos / v.km_totales)
+        const c = await obtenerClima(pos[0], pos[1])
+        if (cancelado) return
+        setClima(c)
+        // Recordatorio al pasar de seco a lluvia (sin pisar la inspección ni el modo forzado)
+        if (c.lluvia && !lluviaRealRef.current && !checklistRef.current && !lluviaForzadaRef.current) {
+          hablarRef.current?.('Atención: hay lluvia en tu zona. Reduce la velocidad y aumenta la distancia de frenado.')
+        }
+        lluviaRealRef.current = c.lluvia
+      } catch {
+        // Sin red / Open-Meteo no disponible: degradar con gracia (sin clima)
+      }
+    }
+    consultar()
+    const id = setInterval(consultar, INTERVALO_CLIMA_MS)
+    return () => { cancelado = true; clearInterval(id) }
+  }, [])
+
   // Cierra el checklist guardando el dictamen y el estado del conductor
   const finalizarChecklist = useCallback(({ dictamen, estado }) => {
     if (dictamen) setDictamen(dictamen)
     if (estado) setEstadoConductor(estado)
     setMostrarChecklist(false)
+  }, [])
+
+  const toggleDetener = useCallback(() => {
+    const nuevo = !detenidoRef.current
+    detenidoRef.current = nuevo
+    setDetenido(nuevo)
+    if (nuevo) {
+      detenidoDesdeRef.current = Date.now()
+    } else {
+      varadoRef.current = false
+      setVarado(false)
+    }
+  }, [])
+
+  const toggleLluvia = useCallback(() => {
+    const nuevo = !lluviaForzadaRef.current
+    lluviaForzadaRef.current = nuevo
+    setLluviaForzada(nuevo)
+    if (nuevo && !checklistRef.current) {
+      hablarRef.current?.('Atención: lluvia en la vía. Reduce la velocidad y aumenta la distancia de frenado.')
+    }
   }, [])
 
   return (
@@ -127,6 +239,20 @@ export default function ConductorView() {
         hablarRef={hablarRef}
         respuestaCentro={respuestaCentro}
       />
+
+      {/* Telemetría en vivo (oculta mientras está la inspección) */}
+      {!mostrarChecklist && (
+        <TelemetriaConductor
+          conduciendo={!detenido && !varado}
+          detenido={detenido}
+          varado={varado}
+          tiempoConduccionMin={tiempoConduccionMin}
+          clima={clima}
+          lluviaForzada={lluviaForzada}
+          onToggleDetener={toggleDetener}
+          onToggleLluvia={toggleLluvia}
+        />
+      )}
 
       {/* Inspección pre-viaje (overlay al iniciar) */}
       {mostrarChecklist && (
