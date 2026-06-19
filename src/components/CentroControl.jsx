@@ -7,7 +7,8 @@ const NIVEL_COLOR = {
   rojo: '#CE1126'
 }
 
-export default function CentroControl({ flota, eventLog, emergencia, ruta, posicionVehiculo, marcadores, onLimpiarEmergencia, onResponder }) {
+export default function CentroControl({ flota, eventLog, emergencia, ruta, posicionVehiculo, marcadores, miembros, onLimpiarEmergencia, onResponder }) {
+  const hayMiembros = miembros && miembros.length > 0
   const [hora, setHora] = useState(new Date().toLocaleTimeString('es-CO'))
   const [respuestaOp, setRespuestaOp] = useState('')
 
@@ -94,7 +95,35 @@ export default function CentroControl({ flota, eventLog, emergencia, ruta, posic
         </div>
       )}
 
-      {/* Flota */}
+      {/* Conductores reales del grupo (sincronización en vivo) */}
+      {hayMiembros && (
+        <div className="flota-section">
+          <div className="section-title">Conductores del grupo — {miembros.length} en línea</div>
+          <div className="flota-lista">
+            {miembros.map(m => (
+              <div
+                key={m.usuario_id}
+                className={`flota-item ${m.en_emergencia ? 'emergencia-item' : 'activo-demo'}`}
+              >
+                <div className={`flota-dot ${m.en_emergencia ? 'emergencia' : (m.velocidad > 0 ? 'activo' : 'descanso')}`} />
+                <div className="flota-id">{(m.nombre || 'COND').split(' ')[0]}</div>
+                <div className="flota-datos">
+                  <div className="flota-conductor">{m.nombre || 'Conductor'}</div>
+                  <div className="flota-ruta">
+                    ⛽ {m.gasolina || '—'} · 🛢 {m.aceite || '—'} · 😴 {m.estado_fisico || '—'} · ⏱ {m.tiempo_conduccion_min ?? 0} min
+                  </div>
+                </div>
+                <div className={`flota-vel ${m.velocidad > 80 ? 'warn' : m.velocidad ? '' : 'detenido'}`}>
+                  {m.velocidad ? `${m.velocidad} km/h` : '—'}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Flota simulada (cuando no hay grupo conectado) */}
+      {!hayMiembros && (
       <div className="flota-section">
         <div className="section-title">Flota activa — {flota.length} vehículos</div>
         <div className="flota-lista">
@@ -128,6 +157,7 @@ export default function CentroControl({ flota, eventLog, emergencia, ruta, posic
           })}
         </div>
       </div>
+      )}
 
       {/* Mapa en vivo — supervisión de posición y eventos */}
       <div className="mapa-section">
