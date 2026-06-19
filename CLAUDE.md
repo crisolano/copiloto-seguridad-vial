@@ -57,6 +57,7 @@ Stack: Vite + React 18 + React Router + Leaflet. Lógica en el navegador.
 - `src/datos/ruta.js` — ruta Bogotá→Medellín + posicionEnRuta + estimarHoras.
 - `src/datos/clima.js` — clima Open-Meteo (sin API key) + interpretación lluvia.
 - `src/components/TelemetriaConductor.jsx` — franja GPS/tiempo/clima del conductor.
+- `src/components/CamaraVial.jsx` — cámara del navegador (getUserMedia) + captura.
 - `src/sync/sesion.js` — usuario de la pestaña (nombre+rol+id+grupo) en sessionStorage.
 - `src/sync/cliente.js` — cliente Supabase (null si no hay credenciales).
 - `src/sync/sync.js` — interfaz única de sync: remoto (Supabase) o local
