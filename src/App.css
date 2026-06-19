@@ -580,6 +580,7 @@
 .log-item.CONDUCTOR { border-left-color: #4a9eff; background: rgba(74,158,255,0.04); }
 .log-item.CONSULTA { border-left-color: #555; }
 .log-item.RESP_CENTRO { border-left-color: var(--col-azul); background: rgba(0,56,147,0.06); }
+.log-item.ALERTA { border-left-color: var(--naranja-warn); background: rgba(249,115,22,0.06); }
 
 .log-ts {
   font-family: 'Space Mono', monospace;
@@ -606,6 +607,7 @@
 .log-tipo.CONDUCTOR { background: rgba(74,158,255,0.15); color: #4a9eff; }
 .log-tipo.CONSULTA { background: rgba(255,255,255,0.05); color: #666; }
 .log-tipo.RESP_CENTRO { background: rgba(0,56,147,0.2); color: #7ab3ff; }
+.log-tipo.ALERTA { background: rgba(249,115,22,0.2); color: var(--naranja-warn); }
 
 .log-desc {
   color: #bbb;

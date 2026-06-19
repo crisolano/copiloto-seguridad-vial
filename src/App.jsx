@@ -194,6 +194,29 @@ export default function App() {
       let nuevaVel = activo.velocidad + Math.round((Math.random() - 0.45) * 12)
       nuevaVel = Math.max(55, Math.min(98, nuevaVel))
 
+      // Alerta autónoma de exceso de velocidad: el copiloto avisa SOLO, sin que
+      // el conductor lo pida (comportamiento de agente). Solo al cruzar el límite,
+      // con tope de una alerta cada 15 s, y sin pisar emergencias ni otra respuesta.
+      const ahora = Date.now()
+      if (nuevaVel > LIMITE_VELOCIDAD) {
+        if (!enExcesoRef.current &&
+            ahora - ultimaAlertaRef.current > 15000 &&
+            !emergenciaRef.current &&
+            !procesandoRef.current) {
+          ultimaAlertaRef.current = ahora
+          registrarEvento({
+            tipo: 'ALERTA',
+            nivel: 'NARANJA',
+            vehiculo: activo.id,
+            descripcion: `Exceso de velocidad: ${nuevaVel} km/h (límite ${LIMITE_VELOCIDAD})`
+          })
+          hablarRef.current?.(`Atención: vas a ${nuevaVel} kilómetros por hora. El límite es ${LIMITE_VELOCIDAD}. Por favor reduce la velocidad.`)
+        }
+        enExcesoRef.current = true
+      } else {
+        enExcesoRef.current = false
+      }
+
       // Avance sobre la ruta (se detiene al llegar al final)
       const nuevoProg = Math.min(1, progresoRef.current + 0.004)
 
