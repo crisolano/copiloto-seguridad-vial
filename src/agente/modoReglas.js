@@ -172,3 +172,71 @@ export function procesarConReglas(texto, contexto = {}) {
     nivel_alerta: 'amarillo'
   }
 }
+
+// ──────────────────────────────────────────────
+// CHECKLIST PRE-VIAJE — escalas del estado del conductor
+// (úsalas en la UI y en la sincronización de la Fase 4)
+// ──────────────────────────────────────────────
+export const ESCALAS = {
+  gasolina: ['alto', 'medio', 'bajo'],
+  aceite: ['bien', 'revisar', 'alerta'],
+  estadoFisico: ['bien', 'cansado', 'sueno'],
+  emergencia: ['accidente', 'varado', 'me_perdi', 'necesito_ayuda']
+}
+
+function capitalizar(s) {
+  return s ? s.charAt(0).toUpperCase() + s.slice(1) : s
+}
+
+/**
+ * Dictamen de aptitud para el viaje a partir de las respuestas del checklist.
+ * Reglas (reutilizables por el modo reglas y por el modo Claude):
+ *  - No apto: aceite='alerta', estadoFisico='sueno', sin documentos, o sin luces.
+ *  - Apto con precaución: combustible medio/bajo, aceite='revisar', o cansado.
+ *  - Apto: todo en orden.
+ * @param {object} r - { combustible, aceite, estadoFisico, documentos(bool),
+ *                        luces(bool), equipo(bool), celular(bool), clima? }
+ * @returns {{ resultado, motivo, recomendacion, recomendaciones }}
+ */
+export function dictamenAptitud(r = {}) {
+  const recomendaciones = []
+
+  // Factores que impiden salir (No apto)
+  const bloqueos = []
+  if (r.aceite === 'alerta') { bloqueos.push('nivel de aceite en alerta'); recomendaciones.push('revisar el aceite antes de salir') }
+  if (r.estadoFisico === 'sueno') { bloqueos.push('sueño al volante'); recomendaciones.push('no conducir hasta descansar bien') }
+  if (r.documentos === false) { bloqueos.push('documentos incompletos'); recomendaciones.push('completar los documentos antes de salir') }
+  if (r.luces === false) { bloqueos.push('luces con falla'); recomendaciones.push('reparar las luces antes de salir') }
+
+  // Factores de precaución
+  const precauciones = []
+  if (r.combustible === 'medio' || r.combustible === 'bajo') {
+    precauciones.push(`combustible ${r.combustible}`)
+    if (r.combustible === 'bajo') recomendaciones.push('tanquear antes de salir')
+  }
+  if (r.aceite === 'revisar') { precauciones.push('aceite por revisar'); recomendaciones.push('revisar el aceite en la próxima parada') }
+  if (r.estadoFisico === 'cansado') { precauciones.push('cansancio'); recomendaciones.push('hacer pausa cada 45 minutos') }
+  if (r.equipo === false) { precauciones.push('equipo de seguridad incompleto'); recomendaciones.push('usar casco/cinturón y llevar el equipo') }
+  if (r.celular === false) { precauciones.push('celular con poca batería'); recomendaciones.push('cargar el celular antes de salir') }
+  if (r.clima === 'malo') { precauciones.push('clima adverso'); recomendaciones.push('reducir velocidad y aumentar la distancia de frenado') }
+
+  let resultado, motivo
+  if (bloqueos.length) {
+    resultado = 'No apto'
+    motivo = bloqueos.join(', ') + '.'
+  } else if (precauciones.length) {
+    resultado = 'Apto con precaución'
+    motivo = precauciones.join(', ') + '.'
+  } else {
+    resultado = 'Apto'
+    motivo = 'todos los puntos del checklist están en orden.'
+    recomendaciones.push('mantener pausas regulares y conducción defensiva')
+  }
+
+  return {
+    resultado,
+    motivo: capitalizar(motivo),
+    recomendacion: capitalizar(recomendaciones.join('; ')) + '.',
+    recomendaciones
+  }
+}

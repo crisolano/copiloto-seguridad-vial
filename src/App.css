@@ -2,6 +2,7 @@
   display: flex;
   height: 100vh;
   overflow: hidden;
+  position: relative;
 }
 
 /* ──────────── SELECCIÓN DE ROL (/) ──────────── */
@@ -123,6 +124,136 @@
   color: #7ab3ff;
   font-family: 'Space Mono', monospace;
 }
+
+/* ──────────── CHECKLIST PRE-VIAJE (overlay) ──────────── */
+.checklist-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  background: rgba(0,0,0,0.82);
+  backdrop-filter: blur(3px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.checklist-card {
+  width: 100%;
+  max-width: 420px;
+  background: #121212;
+  border: 1px solid #2a2a2a;
+  border-radius: 14px;
+  padding: 22px;
+}
+
+.checklist-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 18px;
+}
+
+.checklist-titulo {
+  font-family: 'Space Mono', monospace;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--col-amarillo);
+}
+
+.checklist-paso { display: flex; flex-direction: column; gap: 14px; }
+
+.check-progreso {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.check-pregunta {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--text-primary);
+}
+
+.check-sub { font-size: 12px; color: var(--text-muted); margin-top: -6px; }
+
+.check-opciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* Botones grandes para tocar en cabina */
+.btn-check {
+  flex: 1;
+  min-width: 100px;
+  padding: 18px 14px;
+  font-size: 16px;
+  font-weight: 600;
+  background: #1c1c1c;
+  border: 1px solid #383838;
+  border-radius: 10px;
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: all 0.12s;
+}
+
+.btn-check:hover { border-color: var(--col-azul); background: #1f2840; transform: translateY(-2px); }
+
+.btn-check-principal {
+  padding: 16px;
+  font-size: 16px;
+  font-weight: 700;
+  background: var(--col-azul);
+  color: #fff;
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.btn-check-principal:hover:not(:disabled) { background: #0050cc; }
+.btn-check-principal:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.dictamen-resultado {
+  font-family: 'Space Mono', monospace;
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.dictamen-linea { font-size: 14px; line-height: 1.5; color: #ccc; }
+.dictamen-linea strong { color: var(--text-primary); }
+
+.dictamen-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.dictamen-chip {
+  font-size: 11px;
+  padding: 3px 9px;
+  border-radius: 10px;
+  background: rgba(255,255,255,0.06);
+  border: 1px solid #333;
+  color: #bbb;
+}
+
+.chip-inspeccion {
+  position: absolute;
+  top: 64px;
+  right: 14px;
+  z-index: 20;
+  padding: 6px 12px;
+  font-size: 11px;
+  font-weight: 600;
+  background: rgba(0,0,0,0.6);
+  border: 1px solid #333;
+  border-radius: 16px;
+  color: #ccc;
+  cursor: pointer;
+}
+
+.chip-inspeccion:hover { border-color: var(--col-amarillo); color: var(--col-amarillo); }
 
 /* ──────────── CABINA (izquierda) ──────────── */
 .cabina {

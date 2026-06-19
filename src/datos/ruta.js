@@ -20,6 +20,28 @@ export const RUTA_BOGOTA_MEDELLIN = [
   [6.2442, -75.5812]  // Medellín
 ]
 
+// Estimación local de duración del viaje desde Bogotá (horas aprox. por
+// carretera). Sin red: tabla de destinos comunes. Devuelve null si no se
+// reconoce el destino (entonces se le pregunta al conductor). En la Fase 3
+// se puede refinar con geocodificación/ruteo de Open-Meteo.
+export const ORIGEN_VIAJE = 'Bogotá'
+
+const HORAS_DESDE_BOGOTA = {
+  medellin: 9, cali: 8, bucaramanga: 9, pereira: 7, manizales: 8,
+  armenia: 7, ibague: 4, neiva: 5, villavicencio: 2.5, tunja: 3,
+  girardot: 2, honda: 3.5, barranquilla: 18, cartagena: 18,
+  'santa marta': 19, cucuta: 13, pasto: 18, popayan: 10, monteria: 14
+}
+
+export function estimarHorasDesdeBogota(destino) {
+  if (!destino) return null
+  const d = destino.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim()
+  for (const [ciudad, horas] of Object.entries(HORAS_DESDE_BOGOTA)) {
+    if (d.includes(ciudad)) return horas
+  }
+  return null
+}
+
 // Distancia haversine en km entre dos puntos [lat, lng]
 function distanciaKm([lat1, lon1], [lat2, lon2]) {
   const R = 6371

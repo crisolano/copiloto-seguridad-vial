@@ -1,5 +1,6 @@
 import { useState, useCallback, useRef, useEffect } from 'react'
 import CabinaConductor from '../components/CabinaConductor'
+import ChecklistPreViaje from '../components/ChecklistPreViaje'
 import { procesarMensaje } from '../agente/agente'
 import { LIMITE_VELOCIDAD } from '../datos/ruta'
 import { obtenerUsuario } from '../sync/sesion'
@@ -26,16 +27,23 @@ export default function ConductorView() {
   }))
   const [procesando, setProcesando] = useState(false)
   const [respuestaCentro, setRespuestaCentro] = useState(null)
+  // Inspección pre-viaje: se muestra al iniciar la sesión del conductor
+  const [mostrarChecklist, setMostrarChecklist] = useState(true)
+  const [dictamen, setDictamen] = useState(null)
+  // Estado del conductor (escalas PESV); en Fase 4 se sincroniza al centro
+  const [estadoConductor, setEstadoConductor] = useState({ gasolina: 'alto', aceite: 'bien', estadoFisico: 'bien' })
 
   const hablarRef = useRef(null)
   const vehiculoRef = useRef(vehiculo)
   const procesandoRef = useRef(procesando)
+  const checklistRef = useRef(mostrarChecklist) // no alertar por voz durante la inspección
   const enEmergenciaRef = useRef(false) // true tras escalar, para no pisar con alertas de velocidad
   const enExcesoRef = useRef(false)
   const ultimaAlertaRef = useRef(0)
 
   useEffect(() => { vehiculoRef.current = vehiculo }, [vehiculo])
   useEffect(() => { procesandoRef.current = procesando }, [procesando])
+  useEffect(() => { checklistRef.current = mostrarChecklist }, [mostrarChecklist])
 
   // Reacción del agente al usar herramientas. La escalación dispara, para el
   // demo de un solo dispositivo, una respuesta simulada del centro por voz.
@@ -84,7 +92,8 @@ export default function ConductorView() {
         if (!enExcesoRef.current &&
             ahora - ultimaAlertaRef.current > 15000 &&
             !enEmergenciaRef.current &&
-            !procesandoRef.current) {
+            !procesandoRef.current &&
+            !checklistRef.current) {
           ultimaAlertaRef.current = ahora
           hablarRef.current?.(`Atención: vas a ${nuevaVel} kilómetros por hora. El límite es ${LIMITE_VELOCIDAD}. Por favor reduce la velocidad.`)
         }
@@ -102,6 +111,13 @@ export default function ConductorView() {
     return () => clearInterval(id)
   }, [])
 
+  // Cierra el checklist guardando el dictamen y el estado del conductor
+  const finalizarChecklist = useCallback(({ dictamen, estado }) => {
+    if (dictamen) setDictamen(dictamen)
+    if (estado) setEstadoConductor(estado)
+    setMostrarChecklist(false)
+  }, [])
+
   return (
     <div className="app-layout">
       <CabinaConductor
@@ -111,6 +127,26 @@ export default function ConductorView() {
         hablarRef={hablarRef}
         respuestaCentro={respuestaCentro}
       />
+
+      {/* Inspección pre-viaje (overlay al iniciar) */}
+      {mostrarChecklist && (
+        <ChecklistPreViaje
+          hablar={(t) => hablarRef.current?.(t)}
+          onFinalizar={finalizarChecklist}
+          onSaltar={() => setMostrarChecklist(false)}
+        />
+      )}
+
+      {/* Botón flotante para relanzar la inspección + dictamen vigente */}
+      {!mostrarChecklist && (
+        <button
+          className="chip-inspeccion"
+          onClick={() => setMostrarChecklist(true)}
+          title="Repetir inspección pre-viaje"
+        >
+          🔎 Inspección{dictamen ? ` · ${dictamen.resultado}` : ''}
+        </button>
+      )}
     </div>
   )
 }
