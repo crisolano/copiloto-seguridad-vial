@@ -96,6 +96,18 @@ export default function App() {
         vehiculo: params.vehiculo_id,
         descripcion: params.motivo
       })
+      // Marcador de emergencia en el mapa, salvo que un incidente ya lo haya puesto
+      // (en el flujo "accidente con heridos" se llama reportar_incidente y luego escalar)
+      if (Date.now() - incidenteMapeadoRef.current > 1500) {
+        const [lat, lng] = posicionEnRuta(RUTA_BOGOTA_MEDELLIN, progresoRef.current)
+        setMarcadores(prev => [...prev, {
+          id: `esc-${Date.now()}`,
+          lat, lng,
+          nivel: params.nivel_alerta === 'rojo' ? 'rojo' : 'ambar',
+          desc: params.motivo,
+          ts: new Date().toLocaleTimeString('es-CO')
+        }])
+      }
       // Simular respuesta del centro al conductor después de 3 segundos
       setTimeout(() => {
         const msg = `Centro de control recibido. Vehículo ${params.vehiculo_id}, estamos coordinando apoyo. Activa las luces de emergencia y permanece en el vehículo. El tiempo estimado de llegada de ayuda es 15 minutos.`
@@ -117,6 +129,17 @@ export default function App() {
         vehiculo: vehiculoActivo?.id,
         descripcion: params.descripcion
       })
+      // Marcador del incidente: rojo si hay heridos o gravedad alta, ámbar si no
+      const [lat, lng] = posicionEnRuta(RUTA_BOGOTA_MEDELLIN, progresoRef.current)
+      const esEmergencia = params.heridos || params.gravedad === 'alta'
+      setMarcadores(prev => [...prev, {
+        id: `inc-${Date.now()}`,
+        lat, lng,
+        nivel: esEmergencia ? 'rojo' : 'ambar',
+        desc: params.descripcion,
+        ts: new Date().toLocaleTimeString('es-CO')
+      }])
+      incidenteMapeadoRef.current = Date.now()
     } else if (herramienta === 'consultar_ruta') {
       registrarEvento({
         tipo: 'CONSULTA',
