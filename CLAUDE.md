@@ -52,6 +52,7 @@ Stack: Vite + React 18 + React Router + Leaflet. Lógica en el navegador.
 - `src/components/CabinaConductor.jsx` — UI del conductor (voz + chat).
 - `src/components/CentroControl.jsx` — UI centro de control (flota + PESV + mapa).
 - `src/components/MapaRuta.jsx` — mapa Leaflet/OSM (ruta, vehículo, marcadores).
+- `src/components/ChecklistPreViaje.jsx` — inspección pre-viaje por voz + dictamen.
 - `src/hooks/useVoz.js` — Web Speech API (toggle continuo, 5 s, pausa al hablar).
 - `src/datos/ruta.js` — ruta Bogotá→Medellín + helper posicionEnRuta.
 - `src/sync/sesion.js` — usuario local (nombre+rol+id) en localStorage.
@@ -63,7 +64,7 @@ Stack: Vite + React 18 + React Router + Leaflet. Lógica en el navegador.
 ## Roadmap por fases (mantener el demo vivo en CADA fase)
 - [x] Fase 0 — micrófono toggle continuo + apagado a 5 s, sin bucle.
 - [x] Fase 1 — separar módulos por rol con react-router (`/`, /conductor, /controlador).
-- [ ] Fase 2 — cuestionario pre-viaje por voz + dictamen de aptitud (autocontenido).
+- [x] Fase 2 — cuestionario pre-viaje por voz + dictamen de aptitud (dictamenAptitud en modoReglas.js).
 - [ ] Fase 3 — telemetría GPS + clima Open-Meteo (sin key) + recordatorios por voz.
 - [ ] Fase 4 — usuarios/grupos + sincronización remota Supabase (con fallback local).
   Aquí se conecta de verdad conductor↔centro (mensajes leídos por voz, estados,
