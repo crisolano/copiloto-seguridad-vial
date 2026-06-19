@@ -6,6 +6,7 @@ import { procesarMensaje } from '../agente/agente'
 import { RUTA_BOGOTA_MEDELLIN, LIMITE_VELOCIDAD, posicionEnRuta } from '../datos/ruta'
 import { obtenerClima } from '../datos/clima'
 import { obtenerUsuario } from '../sync/sesion'
+import { actualizarEstadoConductor, enviarMensaje, suscribirseAMensajes } from '../sync/sync'
 
 // Vehículo del conductor para el demo (telemetría simulada en el cliente;
 // usa GPS real si está disponible. En la Fase 4 se enviará al centro).
@@ -62,24 +63,61 @@ export default function ConductorView() {
   const posGpsRef = useRef(null)
   const lluviaRealRef = useRef(false)
   const lluviaForzadaRef = useRef(false)
+  const usuarioRef = useRef(usuario)
+  const estadoConductorRef = useRef(estadoConductor)
 
   useEffect(() => { vehiculoRef.current = vehiculo }, [vehiculo])
   useEffect(() => { procesandoRef.current = procesando }, [procesando])
   useEffect(() => { checklistRef.current = mostrarChecklist }, [mostrarChecklist])
+  useEffect(() => { estadoConductorRef.current = estadoConductor }, [estadoConductor])
 
-  // Reacción del agente al usar herramientas. La escalación dispara, para el
-  // demo de un solo dispositivo, una respuesta simulada del centro por voz.
-  // TODO Fase 4 (sync): enviar el evento real al centro de control vía Supabase.
+  // Publica el estado del conductor a sync (Supabase o local) para el centro
+  const publicarEstado = useCallback(() => {
+    const u = usuarioRef.current
+    if (!u) return
+    const v = vehiculoRef.current
+    const pos = posGpsRef.current || posicionEnRuta(RUTA_BOGOTA_MEDELLIN, v.km_recorridos / v.km_totales)
+    const est = estadoConductorRef.current
+    actualizarEstadoConductor({
+      usuario_id: u.id,
+      grupo_id: u.grupo_id || null,
+      nombre: u.nombre,
+      gasolina: est.gasolina,
+      aceite: est.aceite,
+      estado_fisico: est.estadoFisico,
+      velocidad: v.velocidad,
+      lat: pos[0],
+      lng: pos[1],
+      tiempo_conduccion_min: tiempoRef.current,
+      en_emergencia: enEmergenciaRef.current
+    }).catch(() => {})
+  }, [])
+
+  // Reacción del agente al usar herramientas. La escalación notifica al centro:
+  // si hay grupo, se envía por sync (el operador responde de verdad); si no,
+  // se simula la respuesta del centro por voz (demo de un solo dispositivo).
   const onToolCall = useCallback(({ herramienta, params }) => {
     if (herramienta === 'escalar_centro_control') {
       enEmergenciaRef.current = true
-      setTimeout(() => {
-        const msg = `Centro de control recibido. Vehículo ${params.vehiculo_id}, estamos coordinando apoyo. Activa las luces de emergencia y permanece en el vehículo. El tiempo estimado de llegada de ayuda es 15 minutos.`
-        setRespuestaCentro(msg)
-        hablarRef.current?.(msg)
-      }, 3000)
+      publicarEstado()
+      const u = usuarioRef.current
+      if (u?.grupo_id) {
+        enviarMensaje({
+          grupo_id: u.grupo_id,
+          de_usuario: u.id,
+          para_usuario: null,
+          texto: `EMERGENCIA — ${u.nombre} (${params.vehiculo_id}): ${params.motivo}`,
+          tipo: 'emergencia'
+        }).catch(() => {})
+      } else {
+        setTimeout(() => {
+          const msg = `Centro de control recibido. Vehículo ${params.vehiculo_id}, estamos coordinando apoyo. Activa las luces de emergencia y permanece en el vehículo. El tiempo estimado de llegada de ayuda es 15 minutos.`
+          setRespuestaCentro(msg)
+          hablarRef.current?.(msg)
+        }, 3000)
+      }
     }
-  }, [])
+  }, [publicarEstado])
 
   // Punto de entrada: el conductor habló (o escribió)
   const handleMensaje = useCallback(async ({ texto, apiKey }) => {
@@ -202,12 +240,35 @@ export default function ConductorView() {
     return () => { cancelado = true; clearInterval(id) }
   }, [])
 
+  // Publica el estado del conductor periódicamente para el centro de control
+  useEffect(() => {
+    publicarEstado()
+    const id = setInterval(publicarEstado, 3000)
+    return () => clearInterval(id)
+  }, [publicarEstado])
+
+  // Escucha mensajes del centro (o del grupo) y los LEE POR VOZ al conductor
+  useEffect(() => {
+    const u = usuarioRef.current
+    if (!u?.grupo_id) return
+    return suscribirseAMensajes({
+      grupo_id: u.grupo_id,
+      usuario_id: u.id,
+      cb: (m) => {
+        if (m.de_usuario === u.id) return // no leer mis propios mensajes
+        setRespuestaCentro(m.texto)
+        if (!checklistRef.current) hablarRef.current?.(m.texto)
+      }
+    })
+  }, [])
+
   // Cierra el checklist guardando el dictamen y el estado del conductor
   const finalizarChecklist = useCallback(({ dictamen, estado }) => {
     if (dictamen) setDictamen(dictamen)
-    if (estado) setEstadoConductor(estado)
+    if (estado) { setEstadoConductor(estado); estadoConductorRef.current = estado }
     setMostrarChecklist(false)
-  }, [])
+    publicarEstado()
+  }, [publicarEstado])
 
   const toggleDetener = useCallback(() => {
     const nuevo = !detenidoRef.current

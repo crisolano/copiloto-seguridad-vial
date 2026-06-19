@@ -44,6 +44,7 @@ create table if not exists estados_conductor (
   gasolina text,
   aceite text,
   estado_fisico text,
+  velocidad int,
   lat double precision,
   lng double precision,
   tiempo_conduccion_min int,
