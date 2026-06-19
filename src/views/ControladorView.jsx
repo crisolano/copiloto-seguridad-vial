@@ -145,6 +145,13 @@ export default function ControladorView() {
     ? [miembroActivo.lat, miembroActivo.lng]
     : posicionEnRuta(RUTA_BOGOTA_MEDELLIN, simProgreso)
 
+  // Todos los conductores del grupo para el mapa (un marcador por cada uno)
+  const vehiculosMapa = hayGrupo
+    ? estadosGrupo.filter(e => e.lat != null).map(e => ({
+        id: e.usuario_id, nombre: e.nombre, lat: e.lat, lng: e.lng, emergencia: !!e.en_emergencia
+      }))
+    : null
+
   return (
     <div className="app-layout">
       <CentroControl
@@ -155,6 +162,7 @@ export default function ControladorView() {
         ruta={RUTA_BOGOTA_MEDELLIN}
         posicionVehiculo={posicionActual}
         marcadores={marcadores}
+        vehiculosMapa={vehiculosMapa}
         onLimpiarEmergencia={limpiarEmergencia}
         onResponder={responder}
       />

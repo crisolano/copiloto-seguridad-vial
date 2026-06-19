@@ -13,11 +13,12 @@ const COLOR_NIVEL = {
   ambar: '#f59e0b'  // riesgo
 }
 
-export default function MapaRuta({ ruta, posicion, marcadores = [] }) {
+export default function MapaRuta({ ruta, posicion, marcadores = [], vehiculos = null }) {
   const contenedorRef = useRef(null)
   const mapaRef = useRef(null)
   const vehiculoRef = useRef(null)
-  const marcadoresRef = useRef(new Map()) // id del marcador -> capa Leaflet
+  const marcadoresRef = useRef(new Map())   // id del marcador de evento -> capa
+  const conductoresRef = useRef(new Map())  // id de conductor -> marcador (multi-vehículo)
 
   // Inicializar el mapa una sola vez
   useEffect(() => {
@@ -57,15 +58,50 @@ export default function MapaRuta({ ruta, posicion, marcadores = [] }) {
       mapaRef.current = null
       vehiculoRef.current = null
       marcadoresRef.current.clear()
+      conductoresRef.current.clear()
     }
   }, [])
 
-  // Mover el vehículo cuando cambia su posición
+  // Marcador único (posición simple). Se oculta si hay varios vehículos.
   useEffect(() => {
-    if (vehiculoRef.current && posicion) {
-      vehiculoRef.current.setLatLng(posicion)
+    if (!vehiculoRef.current) return
+    if (vehiculos && vehiculos.length) {
+      vehiculoRef.current.setOpacity(0)
+      return
     }
-  }, [posicion])
+    vehiculoRef.current.setOpacity(1)
+    if (posicion) vehiculoRef.current.setLatLng(posicion)
+  }, [posicion, vehiculos])
+
+  // Varios conductores en vivo: un marcador por conductor del grupo
+  useEffect(() => {
+    if (!mapaRef.current || !vehiculos) return
+    const vivos = new Set()
+    for (const v of vehiculos) {
+      if (v.lat == null) continue
+      vivos.add(v.id)
+      const icono = L.divIcon({
+        className: `veh-marker ${v.emergencia ? 'emg' : ''}`,
+        html: v.emergencia ? '🚨' : '🚚',
+        iconSize: [30, 30],
+        iconAnchor: [15, 15]
+      })
+      const existente = conductoresRef.current.get(v.id)
+      if (existente) {
+        existente.setLatLng([v.lat, v.lng])
+        existente.setIcon(icono)
+        existente.setTooltipContent(v.nombre || 'Conductor')
+      } else {
+        const m = L.marker([v.lat, v.lng], { icon: icono, zIndexOffset: 900 }).addTo(mapaRef.current)
+        m.bindTooltip(v.nombre || 'Conductor', { direction: 'top', offset: [0, -12] })
+        conductoresRef.current.set(v.id, m)
+      }
+    }
+    // Quitar marcadores de conductores que ya no reportan
+    for (const [id, m] of conductoresRef.current) {
+      if (!vivos.has(id)) { m.remove(); conductoresRef.current.delete(id) }
+    }
+  }, [vehiculos])
 
   // Añadir marcadores de evento nuevos (sin recrear los existentes)
   useEffect(() => {

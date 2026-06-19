@@ -7,7 +7,7 @@ const NIVEL_COLOR = {
   rojo: '#CE1126'
 }
 
-export default function CentroControl({ flota, eventLog, emergencia, ruta, posicionVehiculo, marcadores, miembros, onLimpiarEmergencia, onResponder }) {
+export default function CentroControl({ flota, eventLog, emergencia, ruta, posicionVehiculo, marcadores, miembros, vehiculosMapa, onLimpiarEmergencia, onResponder }) {
   const hayMiembros = miembros && miembros.length > 0
   const [hora, setHora] = useState(new Date().toLocaleTimeString('es-CO'))
   const [respuestaOp, setRespuestaOp] = useState('')
@@ -162,7 +162,7 @@ export default function CentroControl({ flota, eventLog, emergencia, ruta, posic
       {/* Mapa en vivo — supervisión de posición y eventos */}
       <div className="mapa-section">
         <div className="section-title">Mapa en vivo — supervisión de ruta</div>
-        <MapaRuta ruta={ruta} posicion={posicionVehiculo} marcadores={marcadores} />
+        <MapaRuta ruta={ruta} posicion={posicionVehiculo} marcadores={marcadores} vehiculos={vehiculosMapa} />
       </div>
 
       {/* Log PESV */}
