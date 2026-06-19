@@ -125,6 +125,48 @@
   font-family: 'Space Mono', monospace;
 }
 
+.modo-sync {
+  margin-left: 8px;
+  font-size: 9px;
+  padding: 2px 7px;
+  border-radius: 8px;
+  letter-spacing: 0.04em;
+}
+.modo-sync.remoto { background: rgba(34,197,94,0.15); color: var(--verde-ok); border: 1px solid rgba(34,197,94,0.3); }
+.modo-sync.local { background: rgba(249,115,22,0.12); color: var(--naranja-warn); border: 1px solid rgba(249,115,22,0.25); }
+
+.seleccion-saludo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #ccc;
+  margin-bottom: 16px;
+}
+.seleccion-saludo strong { color: var(--col-amarillo); }
+
+.grupo-opciones { display: flex; flex-direction: column; gap: 16px; }
+.grupo-bloque { display: flex; flex-direction: column; gap: 6px; }
+.grupo-fila { display: flex; gap: 8px; }
+.grupo-fila .seleccion-input { flex: 1; }
+.grupo-fila .btn-check { flex: 0 0 auto; min-width: 80px; padding: 10px 14px; font-size: 14px; }
+
+.grupo-creado { display: flex; flex-direction: column; gap: 10px; }
+.grupo-codigo {
+  font-family: 'Space Mono', monospace;
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: 0.25em;
+  color: var(--verde-ok);
+  text-align: center;
+  padding: 10px;
+  background: rgba(34,197,94,0.08);
+  border: 1px dashed rgba(34,197,94,0.4);
+  border-radius: 10px;
+}
+
+.grupo-error { font-size: 12px; color: var(--col-rojo); }
+
 /* ──────────── CHECKLIST PRE-VIAJE (overlay) ──────────── */
 .checklist-overlay {
   position: absolute;

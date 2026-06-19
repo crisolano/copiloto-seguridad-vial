@@ -1,14 +1,15 @@
-// Sesión local del usuario (Fase 1).
-// Guarda en localStorage quién es y con qué rol entró, para reconectar la
-// sesión al recargar. En la Fase 4, el módulo de sincronización remota
-// (Supabase) se apoyará en esto: en modo local sin credenciales, esta misma
-// info basta para el demo de un solo dispositivo.
+// Sesión del usuario (identidad de ESTA pestaña).
+// Usa sessionStorage (no localStorage) a propósito: así, en el demo de un solo
+// equipo, puedes abrir /conductor en una pestaña y /controlador en otra como
+// usuarios distintos. Los datos compartidos (grupos, mensajes, estados) viven
+// en localStorage/Supabase vía sync.js, y SÍ se comparten entre pestañas.
 
 const CLAVE = 'copiloto_usuario'
+const store = () => window.sessionStorage
 
 export function obtenerUsuario() {
   try {
-    const raw = localStorage.getItem(CLAVE)
+    const raw = store().getItem(CLAVE)
     return raw ? JSON.parse(raw) : null
   } catch {
     return null
@@ -20,12 +21,21 @@ export function guardarUsuario({ nombre, rol }) {
     id: crypto?.randomUUID?.() || `u-${Date.now()}`,
     nombre: (nombre || '').trim() || (rol === 'conductor' ? 'Conductor' : 'Controlador'),
     rol,
-    grupo_id: null // se fija al unirse a un grupo (Fase 4)
+    grupo_id: null
   }
-  localStorage.setItem(CLAVE, JSON.stringify(usuario))
+  store().setItem(CLAVE, JSON.stringify(usuario))
   return usuario
 }
 
+// Actualiza campos del usuario actual (p. ej. grupo_id al unirse a un grupo)
+export function actualizarUsuario(parcial) {
+  const u = obtenerUsuario()
+  if (!u) return null
+  const nuevo = { ...u, ...parcial }
+  store().setItem(CLAVE, JSON.stringify(nuevo))
+  return nuevo
+}
+
 export function limpiarUsuario() {
-  localStorage.removeItem(CLAVE)
+  store().removeItem(CLAVE)
 }
