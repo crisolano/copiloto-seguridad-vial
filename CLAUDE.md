@@ -30,11 +30,14 @@ Stack: Vite + React 18 + React Router + Leaflet. Lógica en el navegador.
   reportar_incidente (formato PESV), escalar_centro_control (autónomo).
 - escalar_centro_control se dispara SOLO ante heridos o gravedad alta,
   sin que el conductor lo pida: eso es lo que lo hace "agente".
-- Dos modos:
-  - Sin API key → modo reglas (modoReglas.js): patrones de texto → acción.
+- Modos (enrutado por prefijo de la API key en agente.js):
+  - Sin key → modo reglas (modoReglas.js): patrones de texto → acción.
     Es el modo del demo, no depende de la red.
-  - Con API key (sk-ant-...) → modelo Anthropic real (claude-haiku-4-5),
-    con agentic loop de tool use. Llamada directa al navegador.
+  - Key `sk-ant-...` → Claude (Anthropic, claude-haiku-4-5).
+  - Key `AIza...` → Gemini (Google, gemini-2.0-flash).
+  - Ambos con agentic loop de tool use / function calling, llamada directa al
+    navegador. La key se pega en runtime o en `.env` (VITE_GEMINI_API_KEY /
+    VITE_ANTHROPIC_API_KEY). HERRAMIENTAS_GEMINI se deriva de las tools de Claude.
 - Centro de control (CentroControl): flota simulada de 3 vehículos, mapa en
   vivo (Leaflet/OSM, sin API key) con la ruta Bogotá→Medellín, el vehículo
   moviéndose y marcadores de evento (ámbar=riesgo, rojo=emergencia), log PESV
