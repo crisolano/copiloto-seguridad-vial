@@ -1,7 +1,8 @@
-import { useState, useCallback, useRef } from 'react'
+import { useState, useCallback, useRef, useEffect } from 'react'
 import CabinaConductor from './components/CabinaConductor'
 import CentroControl from './components/CentroControl'
 import { procesarMensaje } from './agente/agente'
+import { RUTA_BOGOTA_MEDELLIN, LIMITE_VELOCIDAD, posicionEnRuta } from './datos/ruta'
 import './App.css'
 
 // Flota simulada para el demo
@@ -44,11 +45,35 @@ export default function App() {
   const [emergencia, setEmergencia] = useState(null)
   const [procesando, setProcesando] = useState(false)
   const [respuestaCentro, setRespuestaCentro] = useState(null)
+  // Progreso del vehículo activo sobre la ruta (0..1). Arranca según km ya recorridos.
+  const [simProgreso, setSimProgreso] = useState(() => {
+    const v = FLOTA_INICIAL.find(x => x.esActivo)
+    return v ? v.km_recorridos / v.km_totales : 0
+  })
+  // Marcadores de evento en el mapa (incidentes / emergencias)
+  const [marcadores, setMarcadores] = useState([])
 
   // Referencia al hablar del copiloto (para que CentroControl pueda hablarle al conductor)
   const hablarRef = useRef(null)
 
+  // Refs para leer el estado actual dentro del intervalo de simulación sin cierres obsoletos
+  const progresoRef = useRef(simProgreso)
+  const flotaRef = useRef(flota)
+  const emergenciaRef = useRef(emergencia)
+  const procesandoRef = useRef(procesando)
+  const enExcesoRef = useRef(false)      // ¿ya estaba por encima del límite?
+  const ultimaAlertaRef = useRef(0)      // timestamp de la última alerta de velocidad
+  const incidenteMapeadoRef = useRef(0)  // timestamp del último marcador de incidente
+
+  useEffect(() => { progresoRef.current = simProgreso }, [simProgreso])
+  useEffect(() => { flotaRef.current = flota }, [flota])
+  useEffect(() => { emergenciaRef.current = emergencia }, [emergencia])
+  useEffect(() => { procesandoRef.current = procesando }, [procesando])
+
   const vehiculoActivo = flota.find(v => v.esActivo)
+
+  // Posición del vehículo activo sobre la ruta, para el mapa
+  const posicionActual = posicionEnRuta(RUTA_BOGOTA_MEDELLIN, simProgreso)
 
   const registrarEvento = useCallback((evento) => {
     const ts = new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
@@ -135,6 +160,30 @@ export default function App() {
     setRespuestaCentro(null)
   }, [])
 
+  // Simulación en vivo: el vehículo avanza por la ruta y su velocidad varía.
+  // Corre una sola vez (intervalo). Lee el estado por refs para no quedar obsoleto.
+  useEffect(() => {
+    const id = setInterval(() => {
+      const activo = flotaRef.current.find(v => v.esActivo)
+      if (!activo) return
+
+      // Velocidad con variación realista (a veces roza o supera el límite)
+      let nuevaVel = activo.velocidad + Math.round((Math.random() - 0.45) * 12)
+      nuevaVel = Math.max(55, Math.min(98, nuevaVel))
+
+      // Avance sobre la ruta (se detiene al llegar al final)
+      const nuevoProg = Math.min(1, progresoRef.current + 0.004)
+
+      setFlota(prev => prev.map(v =>
+        v.esActivo
+          ? { ...v, velocidad: nuevaVel, km_recorridos: Math.round(nuevoProg * v.km_totales) }
+          : v
+      ))
+      setSimProgreso(nuevoProg)
+    }, 1500)
+    return () => clearInterval(id)
+  }, [])
+
   return (
     <div className="app-layout">
       <CabinaConductor
@@ -148,6 +197,9 @@ export default function App() {
         flota={flota}
         eventLog={eventLog}
         emergencia={emergencia}
+        ruta={RUTA_BOGOTA_MEDELLIN}
+        posicionVehiculo={posicionActual}
+        marcadores={marcadores}
         onLimpiarEmergencia={limpiarEmergencia}
         onResponder={(texto) => {
           registrarEvento({ tipo: 'RESP_CENTRO', nivel: 'INFO', vehiculo: vehiculoActivo?.id, descripcion: texto })

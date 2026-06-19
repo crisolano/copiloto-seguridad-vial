@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import MapaRuta from './MapaRuta'
 
 const NIVEL_COLOR = {
   amarillo: '#FCD116',
@@ -6,7 +7,7 @@ const NIVEL_COLOR = {
   rojo: '#CE1126'
 }
 
-export default function CentroControl({ flota, eventLog, emergencia, onLimpiarEmergencia, onResponder }) {
+export default function CentroControl({ flota, eventLog, emergencia, ruta, posicionVehiculo, marcadores, onLimpiarEmergencia, onResponder }) {
   const [hora, setHora] = useState(new Date().toLocaleTimeString('es-CO'))
   const [respuestaOp, setRespuestaOp] = useState('')
 
@@ -126,6 +127,12 @@ export default function CentroControl({ flota, eventLog, emergencia, onLimpiarEm
             )
           })}
         </div>
+      </div>
+
+      {/* Mapa en vivo — supervisión de posición y eventos */}
+      <div className="mapa-section">
+        <div className="section-title">Mapa en vivo — supervisión de ruta</div>
+        <MapaRuta ruta={ruta} posicion={posicionVehiculo} marcadores={marcadores} />
       </div>
 
       {/* Log PESV */}
