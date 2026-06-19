@@ -78,6 +78,41 @@ export const HERRAMIENTAS_CLAUDE = [
   }
 ]
 
+// ──────────────────────────────────────────────
+// Conversión de las herramientas al formato de Google Gemini (function calling).
+// Se deriva de HERRAMIENTAS_CLAUDE para no duplicar esquemas.
+// ──────────────────────────────────────────────
+function tipoGemini(t) {
+  return ({ object: 'OBJECT', string: 'STRING', boolean: 'BOOLEAN', number: 'NUMBER', integer: 'INTEGER', array: 'ARRAY' })[t] || 'STRING'
+}
+
+function esquemaGemini(schema) {
+  if (schema.type === 'object') {
+    const props = schema.properties || {}
+    const claves = Object.keys(props)
+    // Gemini exige properties no vacío en OBJECT; si está vacío, lo tratamos como texto
+    if (claves.length === 0) return { type: 'STRING', description: schema.description || 'Datos en texto' }
+    const out = { type: 'OBJECT', properties: {} }
+    if (schema.description) out.description = schema.description
+    for (const k of claves) out.properties[k] = esquemaGemini(props[k])
+    if (schema.required) out.required = schema.required
+    return out
+  }
+  const out = { type: tipoGemini(schema.type) }
+  if (schema.description) out.description = schema.description
+  if (schema.enum) out.enum = schema.enum
+  if (schema.type === 'array' && schema.items) out.items = esquemaGemini(schema.items)
+  return out
+}
+
+export const HERRAMIENTAS_GEMINI = [{
+  functionDeclarations: HERRAMIENTAS_CLAUDE.map(t => ({
+    name: t.name,
+    description: t.description,
+    parameters: esquemaGemini(t.input_schema)
+  }))
+}]
+
 // Implementaciones simuladas pero realistas de las herramientas
 export function ejecutarHerramienta(nombre, params, contexto = {}) {
   const { vehiculo } = contexto

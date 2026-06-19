@@ -17,7 +17,10 @@ export default function CabinaConductor({ vehiculo, procesando, onMensaje, habla
   // La API key de Claude se recuerda en la pestaña; también puede venir de
   // VITE_ANTHROPIC_API_KEY (.env). Con key, el botón de voz lo responde el modelo.
   const [apiKey, setApiKey] = useState(
-    () => sessionStorage.getItem('copiloto_api_key') || import.meta.env.VITE_ANTHROPIC_API_KEY || ''
+    () => sessionStorage.getItem('copiloto_api_key')
+      || import.meta.env.VITE_GEMINI_API_KEY
+      || import.meta.env.VITE_ANTHROPIC_API_KEY
+      || ''
   )
   const [mostrarApiKey, setMostrarApiKey] = useState(false)
 
@@ -77,6 +80,8 @@ export default function CabinaConductor({ vehiculo, procesando, onMensaje, habla
   const estadoMic = escuchando ? 'escuchando' : hablando ? 'hablando' : procesando ? 'pensando' : ''
   const textoEstado = escuchando ? 'Escuchando...' : hablando ? 'Respondiendo...' : procesando ? 'Procesando...' : soportado ? 'Pulsa para hablar' : 'Modo texto activo'
   const pct = vehiculo ? Math.round((vehiculo.km_recorridos / vehiculo.km_totales) * 100) : 0
+  // Proveedor de IA según el prefijo de la key (sk-ant- = Claude, AIza = Gemini)
+  const proveedorIA = apiKey.startsWith('sk-ant-') ? 'CLAUDE AI' : apiKey.startsWith('AIza') ? 'GEMINI' : null
 
   return (
     <div className="cabina">
@@ -87,8 +92,8 @@ export default function CabinaConductor({ vehiculo, procesando, onMensaje, habla
           <div className="cabina-veh-id">{vehiculo?.id} · {vehiculo?.conductor}</div>
         </div>
         <div className="cabina-ruta-badge">{vehiculo?.ruta || '—'}</div>
-        <span className={`modo-badge ${apiKey ? 'claude' : 'reglas'}`}>
-          {apiKey ? 'CLAUDE AI' : 'MODO DEMO'}
+        <span className={`modo-badge ${proveedorIA ? 'claude' : 'reglas'}`}>
+          {proveedorIA || 'MODO DEMO'}
         </span>
       </div>
 
@@ -207,7 +212,7 @@ export default function CabinaConductor({ vehiculo, procesando, onMensaje, habla
       {/* API Key (opcional) */}
       <div className="api-key-section">
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-          <span className="api-key-label">API Key Claude (opcional)</span>
+          <span className="api-key-label">API Key IA · Claude o Gemini (opcional)</span>
           <button
             onClick={() => setMostrarApiKey(!mostrarApiKey)}
             style={{ fontSize: 10, color: '#555', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
@@ -220,7 +225,7 @@ export default function CabinaConductor({ vehiculo, procesando, onMensaje, habla
             <input
               className="api-key-input"
               type="password"
-              placeholder="sk-ant-api..."
+              placeholder="sk-ant-... (Claude) o AIza... (Gemini)"
               value={apiKey}
               onChange={e => cambiarApiKey(e.target.value)}
             />
@@ -228,7 +233,11 @@ export default function CabinaConductor({ vehiculo, procesando, onMensaje, habla
         )}
         {!mostrarApiKey && (
           <div style={{ fontSize: 10, color: '#444' }}>
-            {apiKey ? '✓ API Key configurada — usando Claude AI' : 'Sin API Key — corriendo en modo demo (reglas)'}
+            {proveedorIA
+              ? `✓ Usando ${proveedorIA}`
+              : apiKey
+                ? '⚠ Key no reconocida (usa sk-ant-... o AIza...)'
+                : 'Sin API Key — modo demo (reglas)'}
           </div>
         )}
       </div>

@@ -1,5 +1,7 @@
-import { HERRAMIENTAS_CLAUDE, ejecutarHerramienta } from './herramientas'
+import { HERRAMIENTAS_CLAUDE, HERRAMIENTAS_GEMINI, ejecutarHerramienta } from './herramientas'
 import { procesarConReglas } from './modoReglas'
+
+const MODELO_GEMINI = 'gemini-2.0-flash'
 
 const SYSTEM_PROMPT = `Eres COPILOTO, un asistente de voz para conductores de transporte terrestre en Colombia.
 
@@ -26,8 +28,13 @@ Contexto PESV (Resolución 40595/2022): Todo lo que registras es evidencia legal
  * @returns {{ respuesta: string, eventos: array }}
  */
 export async function procesarMensaje({ texto, vehiculo, apiKey, onToolCall }) {
-  if (apiKey && apiKey.trim().startsWith('sk-ant-')) {
-    return procesarConClaude({ texto, vehiculo, apiKey: apiKey.trim(), onToolCall })
+  const key = apiKey?.trim()
+  // Enrutado por prefijo de la key: Claude (sk-ant-), Gemini (AIza), o reglas.
+  if (key?.startsWith('sk-ant-')) {
+    return procesarConClaude({ texto, vehiculo, apiKey: key, onToolCall })
+  }
+  if (key?.startsWith('AIza')) {
+    return procesarConGemini({ texto, vehiculo, apiKey: key, onToolCall })
   }
   return procesarConReglasFlujo({ texto, vehiculo, onToolCall })
 }
@@ -135,6 +142,73 @@ async function procesarConClaude({ texto, vehiculo, apiKey, onToolCall }) {
   const textoRespuesta = respuesta.content
     .filter(b => b.type === 'text')
     .map(b => b.text)
+    .join(' ')
+    .trim()
+
+  return { respuesta: textoRespuesta || 'Entendido.', eventos }
+}
+
+// ──────────────────────────────────────────────
+// MODO GEMINI (con API key de Google, prefijo AIza)
+// ──────────────────────────────────────────────
+async function procesarConGemini({ texto, vehiculo, apiKey, onToolCall }) {
+  const contexto = { vehiculo }
+  const eventos = []
+
+  const systemPromptFull = `${SYSTEM_PROMPT}\n\nDatos del vehículo activo: ${JSON.stringify(vehiculo, null, 2)}`
+
+  // Gemini usa roles 'user' y 'model'; los resultados de tools van como functionResponse.
+  const contents = [{ role: 'user', parts: [{ text: texto }] }]
+
+  const llamarGemini = async () => {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${MODELO_GEMINI}:generateContent?key=${apiKey}`
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: systemPromptFull }] },
+        contents,
+        tools: HERRAMIENTAS_GEMINI,
+        generationConfig: { maxOutputTokens: 700 }
+      })
+    })
+    if (!res.ok) {
+      const err = await res.text()
+      throw new Error(`Error API Gemini: ${res.status} — ${err}`)
+    }
+    return res.json()
+  }
+
+  let data = await llamarGemini()
+  let candidato = data.candidates?.[0]
+  let guarda = 0
+
+  // Agentic loop: ejecuta las herramientas que pida el modelo
+  while (candidato && guarda++ < 5) {
+    const parts = candidato.content?.parts || []
+    const llamadas = parts.filter(p => p.functionCall)
+    if (llamadas.length === 0) break
+
+    // Turno del modelo (con las functionCall) + respuestas de las herramientas
+    contents.push({ role: 'model', parts })
+    const respParts = []
+    for (const p of llamadas) {
+      const { name, args } = p.functionCall
+      const resultado = ejecutarHerramienta(name, args || {}, contexto)
+      const evento = { herramienta: name, params: args || {}, resultado }
+      eventos.push(evento)
+      onToolCall?.(evento)
+      respParts.push({ functionResponse: { name, response: { resultado } } })
+    }
+    contents.push({ role: 'user', parts: respParts })
+
+    data = await llamarGemini()
+    candidato = data.candidates?.[0]
+  }
+
+  const textoRespuesta = (candidato?.content?.parts || [])
+    .filter(p => p.text)
+    .map(p => p.text)
     .join(' ')
     .trim()
 
