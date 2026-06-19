@@ -2,13 +2,16 @@
 
 App web (navegador) para una hackathon de 5 horas, equipo mixto.
 Copiloto de voz para conductores de transporte terrestre en Colombia.
-Stack: Vite + React 18. Toda la lógica en el navegador, sin backend.
+Stack: Vite + React 18 + React Router + Leaflet. Lógica en el navegador.
+(Sincronización remota con Supabase es opcional y degrada a modo local.)
 
 ## Estrategia (NO desviarse de esto)
-- UNA sola idea bien ejecutada: el copiloto de voz del conductor.
-- NO construir un segundo agente autónomo para el centro de control.
+- El corazón es el copiloto de voz del conductor; todo lo demás lo refuerza.
+- NO construir un segundo agente autónomo para el centro de control: el
+  controlador es gestión/supervisión, no un agente.
 - Lo que se ve funcionando vence a lo ambicioso que falla.
-- El demo final se corre SIN API key (modo reglas), cero riesgo.
+- El demo se corre SIN API key (modo reglas) y SIN Supabase (modo local):
+  toda función que dependa de red debe degradar con gracia, cero riesgo.
 
 ## Cómo correr
 - `npm install` y luego `npm run dev` (Vite abre en http://localhost:5173).
@@ -16,8 +19,13 @@ Stack: Vite + React 18. Toda la lógica en el navegador, sin backend.
 - Voz: usar Chrome (Web Speech API). Otros navegadores caen a modo texto.
 
 ## Cómo funciona
-- Voz: Web Speech API en es-CO. Escucha (reconocimiento) y habla (síntesis).
-  Si el navegador no soporta voz, hay input de texto y sugerencias rápidas.
+- Ruteo por rol (react-router): `/` elige rol y crea/recupera usuario;
+  `/conductor` = cabina de voz; `/controlador` = centro de control. Cada rol
+  abre solo su módulo (pensado para multidispositivo). App.jsx es el shell.
+- Voz: Web Speech API en es-CO. El micrófono es TOGGLE continuo (un toque
+  activa, otro desactiva) y se apaga solo tras 5 s de silencio; se pausa
+  mientras el copiloto habla para no oírse a sí mismo. Sin soporte de voz,
+  hay input de texto y sugerencias rápidas.
 - Agente con 4 herramientas: consultar_ruta, registrar_novedad,
   reportar_incidente (formato PESV), escalar_centro_control (autónomo).
 - escalar_centro_control se dispara SOLO ante heridos o gravedad alta,
@@ -27,34 +35,39 @@ Stack: Vite + React 18. Toda la lógica en el navegador, sin backend.
     Es el modo del demo, no depende de la red.
   - Con API key (sk-ant-...) → modelo Anthropic real (claude-haiku-4-5),
     con agentic loop de tool use. Llamada directa al navegador.
-- UI dos paneles (App.jsx → app-layout):
-  - Izquierda = cabina del conductor (CabinaConductor): mic, chat, stats.
-  - Derecha = centro de control (CentroControl): flota, log PESV, banner
-    de emergencia que se enciende en rojo de forma autónoma.
-- Flujo de vuelta: el centro le responde al conductor por voz. Hay una
-  respuesta automática a los ~3 s tras la emergencia y el operador también
-  puede escribir una respuesta manual (hablarRef expone `hablar` al padre).
-- Flota simulada de 3 vehículos (TRK-001 activo, TRK-002, TRK-003).
+- Centro de control (CentroControl): flota simulada de 3 vehículos, mapa en
+  vivo (Leaflet/OSM, sin API key) con la ruta Bogotá→Medellín, el vehículo
+  moviéndose y marcadores de evento (ámbar=riesgo, rojo=emergencia), log PESV
+  y banner de emergencia que se enciende en rojo de forma autónoma.
+- Flujo de vuelta: en modo local (un dispositivo) la respuesta del centro al
+  conductor es simulada (~3 s, por voz). La conexión real conductor↔centro
+  llega con la sincronización remota (ver roadmap, Fase 4 / sync).
 
 ## Estructura del código
-- `src/App.jsx` — estado global, flota, log de eventos, orquesta los paneles.
-- `src/components/CabinaConductor.jsx` — panel del conductor (voz + chat).
-- `src/components/CentroControl.jsx` — panel centro de control (flota + PESV).
-- `src/hooks/useVoz.js` — Web Speech API (escuchar/hablar) en es-CO.
+- `src/App.jsx` — shell de ruteo por rol (react-router) + guarda RutaProtegida.
+- `src/views/SeleccionRol.jsx` — pantalla inicial `/`: elegir rol / usuario.
+- `src/views/ConductorView.jsx` — módulo `/conductor`: estado + agente + voz
+  + alerta de velocidad + respuesta simulada del centro.
+- `src/views/ControladorView.jsx` — módulo `/controlador`: flota + mapa + log.
+- `src/components/CabinaConductor.jsx` — UI del conductor (voz + chat).
+- `src/components/CentroControl.jsx` — UI centro de control (flota + PESV + mapa).
+- `src/components/MapaRuta.jsx` — mapa Leaflet/OSM (ruta, vehículo, marcadores).
+- `src/hooks/useVoz.js` — Web Speech API (toggle continuo, 5 s, pausa al hablar).
+- `src/datos/ruta.js` — ruta Bogotá→Medellín + helper posicionEnRuta.
+- `src/sync/sesion.js` — usuario local (nombre+rol+id) en localStorage.
 - `src/agente/agente.js` — enrutador: modo reglas vs. modo Claude + loop.
 - `src/agente/herramientas.js` — definición y ejecución de las 4 tools.
 - `src/agente/modoReglas.js` — patrones es-CO → acciones (demo sin API).
 - `src/App.css`, `src/index.css` — estilos.
 
-## Estado actual (lo de la lista de pendientes original, ya hecho)
-- [x] Flujo del conductor completo y sin fallos (voz + texto + sugerencias).
-- [x] Flujo de vuelta: el centro responde al conductor por voz.
-- [x] Flota de 3 vehículos simulados visible en el centro de control.
-
-### Siguientes mejoras posibles (si sobra tiempo)
-- Pulir el demo end-to-end y los textos de voz.
-- Animar el movimiento/velocidad de la flota en vivo.
-- Persistir el log PESV (exportable como "evidencia").
+## Roadmap por fases (mantener el demo vivo en CADA fase)
+- [x] Fase 0 — micrófono toggle continuo + apagado a 5 s, sin bucle.
+- [x] Fase 1 — separar módulos por rol con react-router (`/`, /conductor, /controlador).
+- [ ] Fase 2 — cuestionario pre-viaje por voz + dictamen de aptitud (autocontenido).
+- [ ] Fase 3 — telemetría GPS + clima Open-Meteo (sin key) + recordatorios por voz.
+- [ ] Fase 4 — usuarios/grupos + sincronización remota Supabase (con fallback local).
+  Aquí se conecta de verdad conductor↔centro (mensajes leídos por voz, estados,
+  emergencia broadcast). Credenciales en `.env`; sin ellas, modo local.
 
 ## Contexto colombiano (es el diferenciador y el modelo de negocio)
 - 7.000 muertes viales al año en Colombia.
@@ -63,9 +76,12 @@ Stack: Vite + React 18. Toda la lógica en el navegador, sin backend.
   vehículos. Todo lo que registra el copiloto es evidencia PESV.
 
 ## Reglas para editar
-- No romper el modo por reglas: el demo debe funcionar sin API key.
-- Comentarios en español. Componentes separados para trabajo en paralelo.
-- La API key, si se usa, nunca se sube a git ni se hardcodea (.env está en
-  .gitignore; en la app se ingresa en runtime, no en código).
+- No romper el demo: debe arrancar sin API key Y sin Supabase (modo local).
+- Comentarios en español. Componentes/vistas separados para trabajo en paralelo.
+- La API key y las credenciales de Supabase nunca se suben a git ni se
+  hardcodean: van en `.env` (en .gitignore) o se ingresan en runtime.
+- Toda la sincronización remota se encapsula detrás de `src/sync/` (un módulo
+  único); si faltan credenciales, ese módulo entra en modo local (memoria +
+  localStorage) para no romper el demo de un solo dispositivo.
 - Si cambias las herramientas, mantén sincronizados herramientas.js
   (schema + ejecución) y modoReglas.js (patrones del demo).
