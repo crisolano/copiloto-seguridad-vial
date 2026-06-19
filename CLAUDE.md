@@ -57,7 +57,11 @@ Stack: Vite + React 18 + React Router + Leaflet. Lógica en el navegador.
 - `src/datos/ruta.js` — ruta Bogotá→Medellín + posicionEnRuta + estimarHoras.
 - `src/datos/clima.js` — clima Open-Meteo (sin API key) + interpretación lluvia.
 - `src/components/TelemetriaConductor.jsx` — franja GPS/tiempo/clima del conductor.
-- `src/sync/sesion.js` — usuario local (nombre+rol+id) en localStorage.
+- `src/sync/sesion.js` — usuario de la pestaña (nombre+rol+id+grupo) en sessionStorage.
+- `src/sync/cliente.js` — cliente Supabase (null si no hay credenciales).
+- `src/sync/sync.js` — interfaz única de sync: remoto (Supabase) o local
+  (localStorage + BroadcastChannel entre pestañas).
+- `supabase/schema.sql` — esquema de tablas + realtime + RLS (demo).
 - `src/agente/agente.js` — enrutador: modo reglas vs. modo Claude + loop.
 - `src/agente/herramientas.js` — definición y ejecución de las 4 tools.
 - `src/agente/modoReglas.js` — patrones es-CO → acciones (demo sin API).
@@ -68,9 +72,18 @@ Stack: Vite + React 18 + React Router + Leaflet. Lógica en el navegador.
 - [x] Fase 1 — separar módulos por rol con react-router (`/`, /conductor, /controlador).
 - [x] Fase 2 — cuestionario pre-viaje por voz + dictamen de aptitud (dictamenAptitud en modoReglas.js).
 - [x] Fase 3 — telemetría GPS + clima Open-Meteo (sin key) + recordatorios por voz.
-- [ ] Fase 4 — usuarios/grupos + sincronización remota Supabase (con fallback local).
-  Aquí se conecta de verdad conductor↔centro (mensajes leídos por voz, estados,
-  emergencia broadcast). Credenciales en `.env`; sin ellas, modo local.
+- [x] Fase 4 — usuarios/grupos + sincronización remota Supabase (con fallback local).
+  Conecta conductor↔centro: estados en vivo, mensajes leídos por voz, emergencia
+  que enciende el banner rojo, peligro por fatiga/clima. Credenciales en `.env`;
+  sin ellas, modo local (localStorage + BroadcastChannel entre pestañas).
+
+## Demo de 2 pantallas (Fase 4)
+- Pestaña A → `/` → nombre + Conductor → "Crear grupo" → anota el CÓDIGO.
+- Pestaña B → `/` → nombre + Centro de control → "Unirse con código" (el código).
+- El conductor escala una emergencia → el centro enciende el banner rojo y ve el
+  estado en vivo; el operador responde → el copiloto del conductor lo lee por voz.
+- Sin Supabase funciona entre pestañas del mismo equipo. Para multidispositivo
+  real: copia `.env.example` a `.env`, pon credenciales y corre `supabase/schema.sql`.
 
 ## Contexto colombiano (es el diferenciador y el modelo de negocio)
 - 7.000 muertes viales al año en Colombia.
