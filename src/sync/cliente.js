@@ -6,7 +6,13 @@ import { createClient } from '@supabase/supabase-js'
 const URL = import.meta.env.VITE_SUPABASE_URL
 const ANON = import.meta.env.VITE_SUPABASE_ANON_KEY
 
-export const supabase = (URL && ANON)
+// Solo activa Supabase con credenciales que parecen REALES (no los placeholders
+// del .env.example). La anon key es un JWT (eyJ...) o una key publishable (sb_...).
+const credencialesValidas =
+  typeof URL === 'string' && URL.startsWith('https://') && URL.includes('supabase') &&
+  typeof ANON === 'string' && (ANON.startsWith('eyJ') || ANON.startsWith('sb_'))
+
+export const supabase = credencialesValidas
   ? createClient(URL, ANON, { realtime: { params: { eventsPerSecond: 5 } } })
   : null
 
