@@ -14,8 +14,17 @@ export default function CabinaConductor({ vehiculo, procesando, onMensaje, habla
     { rol: 'copiloto', texto: 'Copiloto activo. Ruta Bogotá–Medellín bajo monitoreo. ¿En qué te ayudo?' }
   ])
   const [textoManual, setTextoManual] = useState('')
-  const [apiKey, setApiKey] = useState('')
+  // La API key de Claude se recuerda en la pestaña; también puede venir de
+  // VITE_ANTHROPIC_API_KEY (.env). Con key, el botón de voz lo responde el modelo.
+  const [apiKey, setApiKey] = useState(
+    () => sessionStorage.getItem('copiloto_api_key') || import.meta.env.VITE_ANTHROPIC_API_KEY || ''
+  )
   const [mostrarApiKey, setMostrarApiKey] = useState(false)
+
+  const cambiarApiKey = (valor) => {
+    setApiKey(valor)
+    try { sessionStorage.setItem('copiloto_api_key', valor) } catch { /* noop */ }
+  }
   const chatEndRef = useRef(null)
 
   const agregarMensaje = useCallback((rol, texto) => {
@@ -213,7 +222,7 @@ export default function CabinaConductor({ vehiculo, procesando, onMensaje, habla
               type="password"
               placeholder="sk-ant-api..."
               value={apiKey}
-              onChange={e => setApiKey(e.target.value)}
+              onChange={e => cambiarApiKey(e.target.value)}
             />
           </div>
         )}
