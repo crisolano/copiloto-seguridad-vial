@@ -1,6 +1,7 @@
 .app-layout {
   display: flex;
   height: 100vh;
+  height: 100dvh; /* respeta la barra del navegador en móvil */
   overflow: hidden;
   position: relative;
 }
@@ -1022,6 +1023,8 @@
   filter: drop-shadow(0 1px 2px rgba(0,0,0,0.6));
 }
 
+.veh-marker.emg { filter: drop-shadow(0 0 5px var(--col-rojo)); }
+
 /* Texto oscuro para los popups de Leaflet (que vienen con fondo claro) */
 .leaflet-popup-content { color: #1a1a1a; font-size: 12px; }
 
@@ -1034,4 +1037,40 @@
   color: #444;
   letter-spacing: 0.05em;
   text-align: center;
+}
+
+/* ──────────── RESPONSIVE (móvil) ──────────── */
+@media (max-width: 640px) {
+  /* Cabina */
+  .cabina-header { padding: 10px 12px; flex-wrap: wrap; gap: 6px; }
+  .cabina-ruta-badge { font-size: 9px; }
+  .veh-info-bar { gap: 10px; flex-wrap: wrap; padding: 8px 12px; }
+  .veh-stat-val { font-size: 14px; }
+  .mic-area { gap: 12px; padding: 12px 12px 8px; }
+  .mic-btn { width: 88px; height: 88px; font-size: 28px; }
+  .mic-hint { font-size: 10px; max-width: 92vw; }
+  .chat-area { height: 120px; }
+
+  /* Chips y tarjetas flotantes: que no se solapen ni tapen todo */
+  .chip-inspeccion { top: 54px; right: 8px; font-size: 10px; padding: 5px 9px; }
+  .chip-camara { top: 54px; left: 8px; font-size: 10px; padding: 5px 9px; }
+  .telemetria { top: 86px; right: 8px; width: 140px; padding: 9px; gap: 6px; }
+  .tele-val { font-size: 12px; }
+  .tele-btn { font-size: 9px; }
+  .camara-panel { top: auto; bottom: 72px; left: 8px; right: 8px; width: auto; }
+
+  /* Inspección pre-viaje */
+  .checklist-overlay { padding: 12px; }
+  .checklist-card { padding: 18px 16px; }
+  .check-pregunta { font-size: 18px; }
+  .btn-check { font-size: 15px; padding: 16px 12px; }
+
+  /* Centro de control */
+  .centro-header { padding: 10px 12px; }
+  .mapa-ruta { height: 165px; }
+  .emergencia-banner { margin: 8px; padding: 12px; }
+
+  /* Selección de rol */
+  .seleccion-card { padding: 20px 16px; }
+  .seleccion-roles { flex-direction: column; }
 }
