@@ -5,6 +5,8 @@ El conductor habla; un **agente** consulta la ruta, registra novedades en format
 **PESV** y, ante heridos o gravedad alta, **escala solo al centro de control**.
 Todo corre en el navegador (Vite + React), sin backend obligatorio.
 
+**🔗 Demo en vivo:** https://copiloto-seguridad-vial.vercel.app
+
 > Reto: *Transporte Inteligente y Seguridad Vial.* Diferenciador: contexto
 > colombiano + cumplimiento del **PESV (Resolución 40595/2022)** — todo lo que
 > registra el copiloto es evidencia legal de seguridad vial.
@@ -92,6 +94,20 @@ Abre la URL `https://...` que imprime. **Android (Chrome):** voz completa.
 **iPhone (Safari):** el copiloto habla pero no reconoce voz → usa el modo texto.
 
 ---
+
+## ☁️ Deploy (Vercel)
+
+En vivo: **https://copiloto-seguridad-vial.vercel.app** — HTTPS permanente, así que
+voz, GPS y cámara funcionan. Cada `git push` a `master` redeploya automáticamente.
+El SPA fallback (`/conductor`, `/controlador`) lo cubre `vercel.json` (y `public/_redirects`
+para Netlify).
+
+Para el demo **multidispositivo en producción**, define en *Project Settings →
+Environment Variables*:
+- `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` — **necesarias**: sin ellas, cada
+  dispositivo queda aislado (el modo local solo conecta pestañas del mismo navegador).
+- La key de Gemini **no** se recomienda en el sitio público (quedaría expuesta en el
+  bundle); cada quien la pega en runtime.
 
 ## 📷 Cámara y Voxel51
 
