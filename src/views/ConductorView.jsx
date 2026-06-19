@@ -2,6 +2,7 @@ import { useState, useCallback, useRef, useEffect } from 'react'
 import CabinaConductor from '../components/CabinaConductor'
 import ChecklistPreViaje from '../components/ChecklistPreViaje'
 import TelemetriaConductor from '../components/TelemetriaConductor'
+import CamaraVial from '../components/CamaraVial'
 import { procesarMensaje } from '../agente/agente'
 import { RUTA_BOGOTA_MEDELLIN, LIMITE_VELOCIDAD, posicionEnRuta } from '../datos/ruta'
 import { obtenerClima } from '../datos/clima'
@@ -37,6 +38,7 @@ export default function ConductorView() {
   const [respuestaCentro, setRespuestaCentro] = useState(null)
   // Inspección pre-viaje: se muestra al iniciar la sesión del conductor
   const [mostrarChecklist, setMostrarChecklist] = useState(true)
+  const [mostrarCamara, setMostrarCamara] = useState(false)
   const [dictamen, setDictamen] = useState(null)
   // Estado del conductor (escalas PESV); en Fase 4 se sincroniza al centro
   const [estadoConductor, setEstadoConductor] = useState({ gasolina: 'alto', aceite: 'bien', estadoFisico: 'bien' })
@@ -334,6 +336,18 @@ export default function ConductorView() {
           🔎 Inspección{dictamen ? ` · ${dictamen.resultado}` : ''}
         </button>
       )}
+
+      {/* Cámara vial (getUserMedia) */}
+      {!mostrarChecklist && (
+        <button
+          className="chip-camara"
+          onClick={() => setMostrarCamara(v => !v)}
+          title="Cámara vial"
+        >
+          📷 Cámara
+        </button>
+      )}
+      {mostrarCamara && !mostrarChecklist && <CamaraVial onCerrar={() => setMostrarCamara(false)} />}
     </div>
   )
 }
