@@ -7,6 +7,8 @@ Todo corre en el navegador (Vite + React), sin backend obligatorio.
 
 **🔗 Demo en vivo:** https://copiloto-seguridad-vial.vercel.app
 
+![Pantalla de entrada del Copiloto](docs/screenshot.png)
+
 > Reto: *Transporte Inteligente y Seguridad Vial.* Diferenciador: contexto
 > colombiano + cumplimiento del **PESV (Resolución 40595/2022)** — todo lo que
 > registra el copiloto es evidencia legal de seguridad vial.
